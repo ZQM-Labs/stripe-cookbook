@@ -13,6 +13,14 @@
 
 A **Stripe cookbook** for game commerce: checkout, webhook verification, idempotent fulfillment, refunds, and entitlement boundaries. The primary use case is selling game kits and hosted-game access without trusting client-controlled purchase state.
 
+
+## Prerequisites
+
+- Node.js 20 or newer for the example test harness.
+- npm for installing the example's pinned direct dependencies.
+- An isolated disposable PostgreSQL 16 instance only when running the opt-in integration suite; do not use production accounts or data.
+- Stripe test-mode credentials only for any separately configured test-mode webhook exercise; the repository's synthetic tests do not require live credentials.
+
 ## Purpose and scope
 
 Payment webhook and durable fulfillment reference patterns for game products. The included in-memory store is test-only; the PostgreSQL adapter remains a reference requiring application-specific review.
