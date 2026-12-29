@@ -1,4 +1,4 @@
-# Stripe Cookbook
+# Stripe Cookbook — verify payment webhooks and enforce durable fulfillment boundaries
 
 <!-- ZQM-START -->
 <!-- markdownlint-disable MD033 -->
@@ -13,7 +13,11 @@
 
 A **Stripe cookbook** for game commerce: checkout, webhook verification, idempotent fulfillment, refunds, and entitlement boundaries. The primary use case is selling game kits and hosted-game access without trusting client-controlled purchase state.
 
-## Repository role and status
+## Purpose and scope
+
+Payment webhook and durable fulfillment reference patterns for game products. The included in-memory store is test-only; the PostgreSQL adapter remains a reference requiring application-specific review.
+
+## Status
 
 **Status:** Includes a verified webhook-handler recipe, synthetic tests, a PostgreSQL fulfillment adapter/schema, and an opt-in PostgreSQL 16 integration suite covering duplicate replay, concurrent fulfillment, event-ID reuse with a mismatched session, unpaid sessions, and order/session/payment mismatches. The reference adapter is educational and is not a live payment integration; application-specific security review, deployment-version parity, operational reconciliation, and end-to-end integration with the consuming backend remain required.
 
@@ -41,7 +45,7 @@ The companion [PocketBase Cookbook](https://github.com/ZQM-Labs/pocketbase-cookb
 
 [Open the recipe](examples/01-verified-checkout/). Requires an explicit test/live mode setting, verifies webhook signatures against the raw request body, handles paid and delayed-payment Checkout Session events, rejects mode mismatches and malformed session data, and returns a retryable 500 on transient storage errors. Tests use synthetic signed events; adapter unit tests use a fake PostgreSQL client. The PostgreSQL reference adapter is documented separately and is not production-certified.
 
-## Quick start
+## Quickstart
 
 From the repository root:
 
@@ -76,7 +80,7 @@ stripe-cookbook/
 
 Before adapting the handler for live purchases, verify that the production database version and schema match the chosen adapter, enforce uniqueness for event/session/order fulfillment, and define retry/reconciliation behavior for downstream entitlement projection. Run the opt-in PostgreSQL integration suite against an isolated disposable database and retain its exact-head CI evidence. The tests do not certify production configuration or a Stripe-to-PocketBase bridge. Never use the included in-memory store for live entitlements.
 
-## How this cookbook connects to the ZQM Labs stack
+## Relationships
 
 Stripe owns **payment-event verification and fulfillment decisions** in the reference architecture. It does not replace player authentication or resource authorization.
 
@@ -92,8 +96,24 @@ Before connecting this recipe to a game backend, define the canonical order ID, 
 
 This repository's PostgreSQL adapter and tests are reference material, **not a production-certified bridge to PocketBase**. The cookbooks currently do not share a deployment, database schema, credentials, or integrated end-to-end pipeline. Prove each contract against isolated test services before any live-mode rollout.
 
+## Validation
+
+See the workflow and test-boundary notes below. Fixture tests do not prove production authorization or fulfillment.
+
+## Performance and operational limits
+
+The tests cover signature validation, payment-state handling, durable-store contracts, selected idempotency/concurrency cases, and an outbox worker against the configured test database. They do not benchmark webhook throughput, high-contention fulfillment, queue backlog, Stripe retry behavior under sustained outages, or production database recovery. The reference outbox worker accepts a trusted projector callback; it does not implement PocketBase calls. Capacity and retry policy require application-specific load and recovery testing.
+
+
 ## Contributing
 
 Each recipe should include exact dependency versions, executable tests, an explicit trust boundary, failure/retry behavior, and known limitations. Do not include live API keys, customer data, or production webhook payloads.
 
 Report security issues to <zqmcomputing@gmail.com> — please do not open a public issue for those.
+## Maintenance
+
+Maintained independently by ZQM Labs. The example requires Node.js 20+ and pins Express 5.1.0, Stripe SDK 18.5.0, and pg 8.16.3; CI uses PostgreSQL 16 for integration tests. Revalidate the production database version/schema, uniqueness constraints, Stripe API behavior, webhook signing configuration, and downstream entitlement contract before changing dependencies or adapting the reference implementation. Keep the test store and production store boundaries explicit.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Stripe, Express, PostgreSQL, Node.js dependencies, and external services retain their own terms.
