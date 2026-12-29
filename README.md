@@ -117,19 +117,3 @@ Maintained independently by ZQM Labs. The example requires Node.js 20+ and pins 
 ## License
 
 MIT — see [LICENSE](LICENSE). Stripe, Express, PostgreSQL, Node.js dependencies, and external services retain their own terms.
-
-## Validation
-
-The `examples.yml` workflow runs Node.js 20 tests and a PostgreSQL 16 service-container integration suite against a disposable database. Unit tests use Stripe SDK-generated test signatures and synthetic event objects; they do not contact Stripe or grant real access. PostgreSQL integration tests exercise the reference adapter against the disposable service. These checks do not certify production database version/schema parity, live-mode configuration, reconciliation operations, webhook endpoint deployment, or a complete Stripe-to-PocketBase bridge. The included in-memory store is for tests only and must never be used for live entitlements.
-
-## Performance and operational limits
-
-The tests cover signature validation, payment-state handling, durable-store contracts, selected idempotency/concurrency cases, and an outbox worker against the configured test database. They do not benchmark webhook throughput, high-contention fulfillment, queue backlog, Stripe retry behavior under sustained outages, or production database recovery. The reference outbox worker accepts a trusted projector callback; it does not implement PocketBase calls. Capacity and retry policy require application-specific load and recovery testing.
-
-## Maintenance
-
-Maintained independently by ZQM Labs. The example requires Node.js 20+ and pins Express 5.1.0, Stripe SDK 18.5.0, and pg 8.16.3; CI uses PostgreSQL 16 for integration tests. Revalidate the production database version/schema, uniqueness constraints, Stripe API behavior, webhook signing configuration, and downstream entitlement contract before changing dependencies or adapting the reference implementation. Keep the test store and production store boundaries explicit.
-
-## License
-
-MIT — see [LICENSE](LICENSE). Stripe, Express, PostgreSQL, Node.js dependencies, and external services retain their own terms.
