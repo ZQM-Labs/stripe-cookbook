@@ -18,22 +18,25 @@ jobs:
     defaults:
       run:
         working-directory: examples/01-verified-checkout
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: stripe_cookbook_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d stripe_cookbook_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Install and start PostgreSQL 16 server
+        # No service container: CloudFront layer pulls EOF from the
+        # zqm-linux runner network. PGDG apt gives the same PostgreSQL 16.
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ca-certificates curl postgresql-common
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --location \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-16
+          sudo pg_ctlcluster 16 main start || sudo service postgresql start
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'postgres';"
+          sudo -u postgres createdb stripe_cookbook_test
+          pg_isready -h localhost -U postgres -d stripe_cookbook_test
       - uses: actions/setup-node@v4
         with:
           node-version: 20
