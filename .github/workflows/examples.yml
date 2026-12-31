@@ -12,27 +12,34 @@ permissions:
 
 jobs:
   webhook-tests:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: [self-hosted, Linux, X64, zqm-linux]
     timeout-minutes: 30
     defaults:
       run:
         working-directory: examples/01-verified-checkout
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: stripe_cookbook_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d stripe_cookbook_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Install and start PostgreSQL 16 server
+        # No service container: CloudFront layer pulls EOF from the
+        # zqm-linux runner network. PGDG apt gives the same PostgreSQL 16.
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ca-certificates curl postgresql-common
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --location \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-16
+          # Non-default port: zqm-linux runners share the host network, so
+          # 5432 collides with other repos' PostgreSQL jobs running in parallel.
+          echo "port = 55432" | sudo tee -a /etc/postgresql/16/main/postgresql.conf
+          sudo pg_ctlcluster 16 main start || sudo pg_ctlcluster 16 main restart
+          sudo -u postgres psql -p 55432 -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'postgres';"
+          sudo -u postgres createdb -p 55432 stripe_cookbook_test || true
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 55432 -U postgres -d stripe_cookbook_test -v ON_ERROR_STOP=1 -c "SELECT 1;"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -40,6 +47,6 @@ jobs:
       - run: npm test
       - name: Run PostgreSQL integration tests against disposable service
         env:
-          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/stripe_cookbook_test
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:55432/stripe_cookbook_test
           STRIPE_COOKBOOK_PG_TEST: "1"
         run: node --test postgres-store.integration.test.js
